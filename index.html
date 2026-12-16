@@ -122,6 +122,7 @@ body.light .card.now .iq b{color:#fff}
 #panel button{padding:12px 22px;border:0;border-radius:9px;background:#26344f;color:#fff;font:600 16px 'Segoe UI',Roboto,sans-serif;cursor:pointer}
 #panel button.bg-pick{padding:6px;border:3px solid transparent}
 #panel button.bg-pick.on{border-color:#f0b552}
+#panel .p-alert button.on{outline:3px solid #f0b552}
 #panel button.p-save{background:#bd9d4f;color:#14100a;min-width:220px}
 .p-foot{display:flex;justify-content:flex-end;gap:12px;padding:14px 26px;border-top:1px solid #2b3850}
 .p-note{font-size:13px;color:#8391a8;margin-top:8px}
@@ -212,9 +213,15 @@ body.light .sp-row span:last-child{color:var(--accent)}
     <div class="p-alert">
       <button id="sp-full" onclick="setSplit(false)">Tam ekran</button>
       <button id="sp-half" onclick="setSplit(true)">İkili ekran</button>
+      <button id="sp-auto" onclick="setAuto()">İkisi sırayla</button>
       <select id="sp-side" onchange="saveSplit()"><option value="right">Afiş tarafı: sağda</option><option value="left">Afiş tarafı: solda</option></select>
       <select id="sp-sec" onchange="saveSplit()"><option value="10">10 saniyede bir değişsin</option><option value="15">15 saniyede bir değişsin</option><option value="30">30 saniyede bir değişsin</option><option value="60">1 dakikada bir değişsin</option></select>
     </div>
+    <div class="p-alert">
+      <select id="sp-fullmin" onchange="saveSplit()"></select>
+      <select id="sp-halfmin" onchange="saveSplit()"></select>
+    </div>
+    <p class="p-note">Süreler “İkisi sırayla” seçiliyken geçerlidir. Cemaat beklenirken ekran tam ekranda kalır.</p>
     <div class="p-checks">
       <label><input type="checkbox" id="sp-c-poster" onchange="saveSplit()">Afişler</label>
       <label><input type="checkbox" id="sp-c-ayet" onchange="saveSplit()">Ayet</label>
@@ -648,7 +655,7 @@ function baseTick(){
   var slides=[['GÜNÜN AYETİ',v],['GÜNÜN HADİSİ',h],['GÜNÜN DUASI',d]];
   if(config.announcement) slides.push([config.annTitle,[config.announcement,'']]);
   var dur=Math.min(+config.duration||0,50);
-  var show = !split.on && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
+  var show = !splitNow(label) && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
   document.body.classList.toggle('sliding', show);
   if(show){
     var sl=slides[now.getMinutes()%slides.length];
@@ -684,14 +691,22 @@ function showAlert(){
 }
 function hideAlert(){ localStorage.removeItem('mosqueAlertV1'); drawAlert(); }
 // ---- İkili ekran ----
-var split = Object.assign({on:false, side:'right', sec:15, poster:true, ayet:true, hadis:true, dua:true}, JSON.parse(localStorage.getItem('mosqueSplitV1')||'{}'));
+var split = Object.assign({on:false, auto:false, fullMin:5, halfMin:2, side:'right', sec:15, poster:true, ayet:true, hadis:true, dua:true}, JSON.parse(localStorage.getItem('mosqueSplitV1')||'{}'));
 var posters = [], shownKey = '';
 function tick(){ baseTick(); syncSplit(); }
 function text(id,v){ if($(id).textContent!==v) $(id).textContent=v; }
+// “İkisi sırayla”: fullMin dakika tam ekran, halfMin dakika ikili ekran; cemaat beklenirken tam ekran
+function splitNow(label){
+  if(!split.auto) return split.on;
+  if(label.indexOf('jama‘at')>=0) return false;
+  var full=split.fullMin*60, half=split.halfMin*60;
+  return Math.floor(Date.now()/1000)%(full+half) >= full;
+}
 function syncSplit(){
-  document.body.classList.toggle('split', split.on);
+  var on=splitNow($('next-label').textContent);
+  document.body.classList.toggle('split', on);
   document.body.classList.toggle('flip', split.side==='left');
-  if(!split.on) return;
+  if(!on) return;
   text('sp-name', config.name);
   text('sp-clock', $('clock').textContent);
   text('sp-date', [$('date').textContent, $('hijri').textContent, $('temp').textContent].filter(Boolean).join('  ·  '));
@@ -732,17 +747,28 @@ function fit(el, ok){
   el.style.fontSize='';
   for(var px=parseFloat(getComputedStyle(el).fontSize); !ok() && px>16; ) el.style.fontSize=(px-=2)+'px';
 }
-function setSplit(on){ split.on=on; saveSplit(); closePanel(); }
+function setSplit(on){ split.on=on; split.auto=false; saveSplit(); closePanel(); }
+function setAuto(){ split.auto=true; saveSplit(); closePanel(); }
 function saveSplit(){
   if($('panel').style.display==='flex'){
     split.side=$('sp-side').value; split.sec=+$('sp-sec').value;
+    split.fullMin=+$('sp-fullmin').value; split.halfMin=+$('sp-halfmin').value;
     ['poster','ayet','hadis','dua'].forEach(function(k){ split[k]=$('sp-c-'+k).checked; });
   }
   localStorage.setItem('mosqueSplitV1', JSON.stringify(split));
   shownKey=''; syncSplit();
 }
+function markMode(){
+  var m=split.auto?'auto':split.on?'half':'full';
+  ['full','half','auto'].forEach(function(k){ $('sp-'+k).className = k===m?'on':''; });
+}
 function fillSplit(){
   $('sp-side').value=split.side; $('sp-sec').value=split.sec;
+  [['sp-fullmin','Tam ekran: ',split.fullMin],['sp-halfmin','İkili ekran: ',split.halfMin]].forEach(function(x){
+    $(x[0]).innerHTML=[1,2,3,5,10,15,30].map(function(m){ return '<option value="'+m+'">'+x[1]+m+' dakika</option>'; }).join('');
+    $(x[0]).value=x[2];
+  });
+  markMode();
   ['poster','ayet','hadis','dua'].forEach(function(k){ $('sp-c-'+k).checked=split[k]; });
   drawThumbs();
 }
@@ -900,7 +926,7 @@ function saveSettings(){
 
 window.addEventListener('keydown', function(e){
   if(e.key==='Escape') closePanel();
-  else if(e.key.toLowerCase()==='s' && $('panel').style.display!=='flex') setSplit(!split.on);
+  else if(e.key.toLowerCase()==='s' && $('panel').style.display!=='flex') setSplit(!document.body.classList.contains('split'));
   else if(e.key.toLowerCase()==='a' && $('panel').style.display!=='flex'){ e.preventDefault(); openPanel(); }
 });
 document.body.className = config.theme;
