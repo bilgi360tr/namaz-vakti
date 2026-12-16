@@ -142,6 +142,9 @@ body.light .card.now .iq b{color:#fff}
 #panel details{margin-top:12px;border:1px solid #2b3850;border-radius:10px;padding:0 16px}
 #panel details[open]{padding-bottom:16px}
 #panel summary{cursor:pointer;padding:14px 0;font-weight:600;color:#e3c16f}
+#panel input[type=range]{padding:0;background:none;border:0;accent-color:#e3c16f;height:32px}
+body.peek .overlay{background:transparent}
+body.peek #panel{opacity:.3}
 #panel button.p-save{background:#bd9d4f;color:#14100a;min-width:220px}
 .p-foot{display:flex;justify-content:flex-end;gap:12px;padding:14px 26px;border-top:1px solid #2b3850}
 .p-note{font-size:13px;color:#8391a8;margin-top:8px}
@@ -268,6 +271,10 @@ body.light .sp-row span:last-child{color:var(--accent)}
     </div>
     </details>
     <details><summary>Arka plan resmi</summary>
+    <div class="p-grid" style="margin-bottom:14px">
+      <div><label>Resmin koyuluğu: <b id="v-shade"></b></label><input type="range" min="0" max="90" step="5" id="set-shade" oninput="slide(this)"></div>
+      <div><label>Vakit kutularının koyuluğu: <b id="v-card"></b></label><input type="range" min="0" max="100" step="5" id="set-card" oninput="slide(this)"></div>
+    </div>
     <div><label>Arka plan fotoğrafı ne sıklıkla değişsin</label><select id="set-bgMin"><option value="1">1 dakikada bir</option><option value="5">5 dakikada bir</option><option value="15">15 dakikada bir</option><option value="60">Saatte bir</option><option value="1440">Günde bir</option><option value="0">Fotoğraflar kapalı (eski arka plan)</option></select></div>
     <label style="margin-top:14px">Sabit resim için dokunun, sonra Kaydet</label><input type="hidden" id="set-bgPick">
     <div class="p-thumbs" id="bg-thumbs"></div>
@@ -302,7 +309,7 @@ var DEFAULTS = {
   verse:"", hadith:"", dua:"",
   announcement:"",
   annTitle:"DUYURU", duration:15,
-  name:"Ömer Halisdemir Camii", theme:"dark", jumuah:"13:00", quiet:10, bgMin:"5", bgPick:"0"
+  name:"Ömer Halisdemir Camii", theme:"dark", jumuah:"13:00", quiet:10, bgMin:"5", bgPick:"0", shade:"", card:""
 };
 // Eski ekranda kaydedilen ayarlar aynen okunur
 var config = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('mosqueConfigV3') || '{}'));
@@ -912,7 +919,7 @@ function drawThumbs(){
   });
 }
 
-var FIELDS=['name','theme','jumuah','quiet','duration','annTitle','announcement','bgMin','bgPick'];
+var FIELDS=['name','theme','jumuah','quiet','duration','annTitle','announcement','bgMin','bgPick','shade','card'];
 var ROWS=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'];
 function openPanel(){
   if($('panel').style.display==='flex') return;
@@ -930,6 +937,8 @@ function openPanel(){
     $('iq-'+n).value = fixed ? ('0'+v).slice(-5) : (/^\+?\d+$/.test(v) ? parseInt(v,10) : 15);
   });
   FIELDS.forEach(function(f){ $('set-'+f).value=config[f]; });
+  ['shade','card'].forEach(function(k){ $('set-'+k).value=level(k); $('set-'+k).setAttribute('data-auto', config[k]===''?'1':''); });
+  labelTone();
   preview(); fillSplit(); drawBgThumbs();
   $('panel').style.display='flex'; document.querySelector('.overlay').style.display='block';
 }
@@ -953,7 +962,25 @@ function preview(){
     $('pj-'+n).textContent=jam;
   });
 }
-function closePanel(){ $('panel').style.display='none'; document.querySelector('.overlay').style.display='none'; }
+// Koyuluk ayarı: boşsa temanın hazır değeri (açık tema 60/60, diğerleri 45/42)
+var TONES={dark:['5,9,16','5,9,16','5,8,14'], purple:['29,15,69','74,35,115','20,8,48'], green:['8,35,31','19,80,67','3,24,20'], light:['232,241,248','255,255,255','255,255,255']};
+function level(k){ return config[k]!=='' ? +config[k] : config.theme==='light' ? 60 : k==='shade' ? 45 : 42; }
+function applyTone(shade, card){
+  var t=TONES[config.theme]||TONES.dark, st=document.body.style;
+  st.setProperty('--shade','rgba('+t[0]+','+shade/100+')');
+  st.setProperty('--shade2','rgba('+t[1]+','+shade/100+')');
+  st.setProperty('--card','rgba('+t[2]+','+card/100+')');
+}
+function labelTone(){ $('v-shade').textContent='%'+$('set-shade').value; $('v-card').textContent='%'+$('set-card').value; }
+var peekTimer;
+function slide(el){
+  el.setAttribute('data-auto','');
+  labelTone(); applyTone(+$('set-shade').value, +$('set-card').value);
+  // Ayar penceresi kısa süre saydamlaşır, sonuç arkada görünür
+  document.body.classList.add('peek'); clearTimeout(peekTimer);
+  peekTimer=setTimeout(function(){ document.body.classList.remove('peek'); }, 1500);
+}
+function closePanel(){ applyTone(level('shade'), level('card')); document.body.classList.remove('peek'); $('panel').style.display='none'; document.querySelector('.overlay').style.display='none'; }
 function saveSettings(){
   var c={offsets:{},iqamahs:{},fixed:1};
   ROWS.forEach(function(n){
@@ -963,6 +990,7 @@ function saveSettings(){
     c.iqamahs[n] = v==='' ? '' : ($('mode-'+n).value==='fixed' ? v : '+'+Math.max(0,parseInt(v,10)||0));
   });
   FIELDS.forEach(function(f){ c[f]=$('set-'+f).value; });
+  ['shade','card'].forEach(function(k){ if($('set-'+k).getAttribute('data-auto')) c[k]=''; });
   localStorage.setItem('mosqueConfigV3', JSON.stringify(c));
   location.reload();
 }
@@ -973,6 +1001,7 @@ window.addEventListener('keydown', function(e){
   else if(e.key.toLowerCase()==='a' && $('panel').style.display!=='flex'){ e.preventDefault(); openPanel(); }
 });
 document.body.className = config.theme;
+applyTone(level('shade'), level('card'));
 $('mosque').textContent = config.name;
 
 load(new Date()); tick(); setInterval(tick, 1000); loadPosters(); scanRepo(); setInterval(scanRepo, 300000);
