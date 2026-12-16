@@ -42,7 +42,19 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:1fr auto 1fr;align-i
 #mini{display:none;font-size:calc(var(--u)*2.4);color:var(--accent);text-align:center;font-weight:700}
 body.sliding .side,body.sliding #center{display:none}
 body.sliding #slide{display:block}
-body.sliding #mini{display:block}
+/* Ayet/hadis/dua dönerken: yalnız metin ve sağ altta saat + geri sayım (anlık uyarı varsa o da kalır) */
+body.sliding header>div,body.sliding .cards,body.sliding footer:not(.alert){display:none}
+body.sliding header{display:block;height:0;padding:0}
+body.sliding header>div:nth-child(2){display:block}
+body.sliding header .name{display:none}
+body.sliding main{padding:4vh 0 9vh}
+body.sliding #slide{max-width:84%}
+body.sliding #slide h2{font-size:5vh;margin-bottom:4vh}
+body.sliding #slide p{font-size:7vh;line-height:1.4}
+body.sliding #slide small{font-size:3.4vh;margin-top:4vh}
+body.sliding #mini{display:block;position:fixed;right:3vw;bottom:3vh;font-size:4vh;color:#fff;text-shadow:0 2px 8px #000}
+body.light.sliding #mini{color:var(--text);text-shadow:none}
+body.sliding.alerting #mini{bottom:12vh}
 .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:calc(var(--u)*1.2);padding:0 calc(var(--u)*2)}
 .card{background:var(--card);border:2px solid var(--line);border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1.2);text-align:center}
 .card .en{font-size:calc(var(--u)*2.4);font-weight:600}
@@ -657,13 +669,19 @@ function baseTick(){
   var dur=Math.min(+config.duration||0,50);
   var show = !splitNow(label) && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
   document.body.classList.toggle('sliding', show);
+  document.body.classList.toggle('alerting', $('footer').parentNode.classList.contains('alert'));
   if(show){
+    $('mini').textContent = hm(now)+'  ·  '+$('next-label').textContent+' '+$('next-time').textContent;
     var sl=slides[now.getMinutes()%slides.length];
     $('slide-title').textContent=sl[0]; $('slide-text').textContent=sl[1][0]; $('slide-src').textContent=sl[1][1];
-    fit($('slide-text'), function(){ return $('slide').offsetHeight <= document.querySelector('main').clientHeight; });
+    fit($('slide-text'), function(){ return $('slide').offsetHeight <= slideRoom(); });
   }
 }
 
+function slideRoom(){
+  var m=document.querySelector('main'), c=getComputedStyle(m);
+  return m.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom);
+}
 function weather(){
   fetch('https://api.open-meteo.com/v1/forecast?latitude=51.56&longitude=-1.78&current=temperature_2m,is_day')
     .then(function(r){ return r.json(); })
