@@ -121,6 +121,43 @@ body.light .card.now .iq b{color:#fff}
 .p-quick,.p-alert{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
 #panel .p-quick button{font-size:14px;font-weight:400;padding:8px 14px}
 #panel .p-alert select{width:auto;min-width:210px}
+/* İkili ekran */
+#split{display:none;flex:1;min-height:0;gap:calc(var(--u)*1.6);padding:calc(var(--u)*1.4) calc(var(--u)*1.6) 0}
+body.split #screen>header,body.split #screen>main,body.split #screen>.cards{display:none}
+body.split #split{display:flex}
+body.split.flip #split{flex-direction:row-reverse}
+#sp-times,#sp-stage{flex:1 1 0;min-width:0;min-height:0;border-radius:calc(var(--u)*1.6);background:rgba(5,8,14,.66);color:#fff}
+body.light #sp-times,body.light #sp-stage{background:rgba(255,255,255,.93);color:var(--text)}
+#sp-times{display:flex;flex-direction:column;padding:calc(var(--u)*1) calc(var(--u)*1.6);text-align:center}
+#sp-name{font-size:calc(var(--u)*2.3);font-weight:700}
+#sp-clock{font-size:calc(var(--u)*7.4);font-weight:700;line-height:1.05;color:var(--accent)}
+#sp-date{font-size:calc(var(--u)*1.25);opacity:.85}
+#sp-next{font-size:calc(var(--u)*2);font-weight:700;margin:calc(var(--u)*.5) 0}
+#sp-rows{flex:1;display:flex;flex-direction:column;min-height:0}
+.sp-row{flex:1;display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:center;border-top:1px solid rgba(189,157,79,.45);font-weight:700;font-size:calc(var(--u)*3)}
+.sp-row span:first-child{text-align:left;padding-left:.5em;font-weight:500;font-size:85%}
+.sp-row span:last-child{color:#f3d58a}
+body.light .sp-row span:last-child{color:var(--accent)}
+.sp-row.sp-head{flex:0 0 auto;border:0;font-size:calc(var(--u)*1.05);letter-spacing:.14em;text-transform:uppercase;opacity:.75;padding-bottom:.3em}
+.sp-row.sp-head span{font-size:100%;color:inherit}
+.sp-row.now,.sp-row.next{background:var(--accent);color:var(--on-accent);border-radius:calc(var(--u)*.8)}
+.sp-row.now span:last-child,.sp-row.next span:last-child{color:var(--on-accent)}
+#sp-extra{display:flex;justify-content:space-around;border-top:1px solid rgba(189,157,79,.45);padding-top:calc(var(--u)*.7);font-size:calc(var(--u)*1.8)}
+#sp-stage{position:relative;overflow:hidden;text-align:center}
+#sp-text,#sp-poster{position:absolute;top:0;left:0;width:100%;height:100%;animation:fade .8s}
+#sp-text{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--u)*3)}
+#sp-title{font-size:calc(var(--u)*1.8);letter-spacing:.2em;color:var(--accent);margin-bottom:calc(var(--u)*2.4)}
+#sp-body{font-size:calc(var(--u)*3.3);font-weight:600;line-height:1.4}
+#sp-src{font-size:calc(var(--u)*1.5);opacity:.75;margin-top:calc(var(--u)*2)}
+#sp-poster{object-fit:contain;padding:calc(var(--u)*.8)}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.p-checks{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0}
+#panel .p-checks label{display:flex;align-items:center;gap:8px;color:#fff;font-size:15px;margin:0}
+#panel .p-checks input{width:20px;height:20px;accent-color:#bd9d4f}
+.p-thumbs{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.p-thumbs figure{width:150px;text-align:center}
+.p-thumbs img{width:150px;height:100px;object-fit:contain;background:#000;border-radius:8px;display:block;margin-bottom:6px}
+#panel .p-thumbs button{font-size:13px;padding:6px 12px}
 </style>
 </head>
 <body>
@@ -142,6 +179,15 @@ body.light .card.now .iq b{color:#fff}
     <div id="slide"><h2 id="slide-title"></h2><p id="slide-text"></p><small id="slide-src"></small></div>
   </main>
   <div class="cards" id="cards"></div>
+  <div id="split">
+    <div id="sp-times">
+      <div id="sp-name" lang="tr"></div><div id="sp-clock"></div><div id="sp-date"></div><div id="sp-next"></div>
+      <div class="sp-row sp-head"><span>Prayer</span><span>Begins</span><span>Jama‘at</span></div>
+      <div id="sp-rows"></div>
+      <div id="sp-extra"></div>
+    </div>
+    <div id="sp-stage"></div>
+  </div>
   <footer><img src="qr.png" alt="" onerror="this.style.visibility='hidden'"><span id="footer"></span><span class="status"><span id="online"></span><span id="status"></span></span></footer>
 </div>
 
@@ -151,6 +197,22 @@ body.light .card.now .iq b{color:#fff}
 <div id="panel">
   <div class="p-head"><h2>Ekran Ayarları</h2><button onclick="closePanel()">Kapat ✕</button></div>
   <div class="p-body">
+    <h3>Ekran Düzeni</h3>
+    <div class="p-alert">
+      <button id="sp-full" onclick="setSplit(false)">Tam ekran</button>
+      <button id="sp-half" onclick="setSplit(true)">İkili ekran</button>
+      <select id="sp-side" onchange="saveSplit()"><option value="right">Afiş tarafı: sağda</option><option value="left">Afiş tarafı: solda</option></select>
+      <select id="sp-sec" onchange="saveSplit()"><option value="10">10 saniyede bir değişsin</option><option value="15">15 saniyede bir değişsin</option><option value="30">30 saniyede bir değişsin</option><option value="60">1 dakikada bir değişsin</option></select>
+    </div>
+    <div class="p-checks">
+      <label><input type="checkbox" id="sp-c-poster" onchange="saveSplit()">Afişler</label>
+      <label><input type="checkbox" id="sp-c-ayet" onchange="saveSplit()">Ayet</label>
+      <label><input type="checkbox" id="sp-c-hadis" onchange="saveSplit()">Hadis</label>
+      <label><input type="checkbox" id="sp-c-dua" onchange="saveSplit()">Dua</label>
+    </div>
+    <label>Duyuru afişi ekle (resim dosyası: JPG veya PNG)</label><input type="file" id="sp-file" accept="image/*" multiple onchange="addPosters(this.files)">
+    <div class="p-thumbs" id="sp-thumbs"></div>
+    <p class="p-note">Telefondan: afis1.jpg, afis2.jpg … adlı dosyaları GitHub’a yüklerseniz kendiliğinden görünür. Bu bölümde Kaydet gerekmez. Kısayol: S tuşu tam ekran ile ikili ekran arasında geçiş yapar.</p>
     <h3>Anlık Uyarı (ekranın en altında)</h3>
     <label>Uyarı metni (İngilizce)</label><input id="al-text" maxlength="90" placeholder="Please silence your phones">
     <div class="p-quick">
@@ -181,9 +243,6 @@ body.light .card.now .iq b{color:#fff}
       <div><label>Duyuru başlığı</label><input id="set-annTitle"></div>
     </div>
     <label style="margin-top:14px">Dakikalık duyuru metni (ayet ve hadis gibi sırayla gösterilir, boş = yok)</label><textarea id="set-announcement" rows="2"></textarea>
-    <label style="margin-top:14px">Ayet (boş = her gün otomatik)</label><textarea id="set-verse" rows="2"></textarea>
-    <label style="margin-top:14px">Hadis (boş = otomatik)</label><textarea id="set-hadith" rows="2"></textarea>
-    <label style="margin-top:14px">Dua (boş = otomatik)</label><textarea id="set-dua" rows="2"></textarea>
   </div>
   <div class="p-foot"><button onclick="closePanel()">Vazgeç</button><button class="p-save" onclick="saveSettings()">Kaydet</button></div>
 </div>
@@ -640,7 +699,7 @@ function render(now, data, current, next){
 }
 
 var drawn = '';
-function tick(){
+function baseTick(){
   drawAlert();
   var now = new Date();
   var data = days[key(now)];
@@ -676,11 +735,11 @@ function tick(){
   $('quiet').style.display = quiet ? 'flex' : 'none';
 
   // Her dakikanın son N saniyesi sırayla: ayet, hadis, dua, duyuru (dakikada bir tanesi)
-  var v=daily(VERSES,config.verse,now), h=daily(HADITHS,config.hadith,now), d=daily(DUAS,config.dua,now);
+  var v=daily(VERSES,'',now), h=daily(HADITHS,'',now), d=daily(DUAS,'',now);
   var slides=[['GÜNÜN AYETİ',v],['GÜNÜN HADİSİ',h],['GÜNÜN DUASI',d]];
   if(config.announcement) slides.push([config.annTitle,[config.announcement,'']]);
   var dur=Math.min(+config.duration||0,50);
-  var show = dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
+  var show = !split.on && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
   document.body.classList.toggle('sliding', show);
   if(show){
     var sl=slides[now.getMinutes()%slides.length];
@@ -714,7 +773,116 @@ function showAlert(){
   drawAlert(); closePanel();
 }
 function hideAlert(){ localStorage.removeItem('mosqueAlertV1'); drawAlert(); }
-var FIELDS=['name','theme','jumuah','quiet','duration','annTitle','verse','hadith','dua','announcement'];
+// ---- İkili ekran ----
+var split = Object.assign({on:false, side:'right', sec:15, poster:true, ayet:true, hadis:true, dua:true}, JSON.parse(localStorage.getItem('mosqueSplitV1')||'{}'));
+var posters = [], shownKey = '';
+function tick(){ baseTick(); syncSplit(); }
+function text(id,v){ if($(id).textContent!==v) $(id).textContent=v; }
+function syncSplit(){
+  document.body.classList.toggle('split', split.on);
+  document.body.classList.toggle('flip', split.side==='left');
+  if(!split.on) return;
+  text('sp-name', config.name);
+  text('sp-clock', $('clock').textContent);
+  text('sp-date', [$('date').textContent, $('hijri').textContent, $('temp').textContent].filter(Boolean).join('  ·  '));
+  text('sp-next', $('next-label').textContent+'  '+$('next-time').textContent);
+  var rows = Array.prototype.map.call(document.querySelectorAll('#cards .card'), function(c){
+    return '<div class="sp-row'+(c.classList.contains('now')?' now':'')+'"><span>'+c.querySelector('.en').textContent+'</span><span>'+c.querySelector('.adhan').textContent+'</span><span>'+c.querySelector('.iq b').textContent+'</span></div>';
+  }).join('');
+  if($('sp-rows').innerHTML!==rows) $('sp-rows').innerHTML=rows;
+  var data=days[key(new Date())];
+  var extra = (data?'<span>Sunrise <b>'+data.t.Sunrise+'</b></span>':'') + (config.jumuah?'<span>Jumu’a <b>'+hm(at(new Date(),config.jumuah))+'</b></span>':'');
+  if($('sp-extra').innerHTML!==extra) $('sp-extra').innerHTML=extra;
+  stage();
+}
+function stageItems(){
+  var now=new Date(), list=[];
+  if(split.poster) repoPosters.concat(posters).forEach(function(p){ list.push({id:'p'+p.id, img:p.src}); });
+  [['ayet','GÜNÜN AYETİ',VERSES],['hadis','GÜNÜN HADİSİ',HADITHS],['dua','GÜNÜN DUASI',DUAS]].forEach(function(x){
+    if(!split[x[0]]) return;
+    var v=daily(x[2],'',now); list.push({id:x[0]+v[0], title:x[1], body:v[0], src:v[1]});
+  });
+  if(config.announcement) list.push({id:'d'+config.announcement, title:config.annTitle, body:config.announcement, src:''});
+  return list;
+}
+function stage(){
+  var list=stageItems();
+  var item = list.length ? list[Math.floor(Date.now()/1000/split.sec)%list.length] : {id:'bos', title:'', body:config.name, src:''};
+  if(item.id===shownKey) return;
+  shownKey=item.id;
+  var box=$('sp-stage'); box.innerHTML='';
+  if(item.img){ var im=document.createElement('img'); im.id='sp-poster'; im.src=item.img; box.appendChild(im); return; }
+  var t=document.createElement('div'); t.id='sp-text';
+  [['sp-title',item.title],['sp-body',item.body],['sp-src',item.src]].forEach(function(x){ var d=document.createElement('div'); d.id=x[0]; d.textContent=x[1]; t.appendChild(d); });
+  box.appendChild(t);
+}
+function setSplit(on){ split.on=on; saveSplit(); closePanel(); }
+function saveSplit(){
+  if($('panel').style.display==='flex'){
+    split.side=$('sp-side').value; split.sec=+$('sp-sec').value;
+    ['poster','ayet','hadis','dua'].forEach(function(k){ split[k]=$('sp-c-'+k).checked; });
+  }
+  localStorage.setItem('mosqueSplitV1', JSON.stringify(split));
+  shownKey=''; syncSplit();
+}
+function fillSplit(){
+  $('sp-side').value=split.side; $('sp-sec').value=split.sec;
+  ['poster','ayet','hadis','dua'].forEach(function(k){ $('sp-c-'+k).checked=split[k]; });
+  drawThumbs();
+}
+// Afişler bu cihazın tarayıcısında saklanır (IndexedDB)
+function store(mode, fn){
+  var open=indexedDB.open('mosquePosters',1);
+  open.onupgradeneeded=function(){ open.result.createObjectStore('p',{keyPath:'id',autoIncrement:true}); };
+  open.onsuccess=function(){
+    var tx=open.result.transaction('p',mode), req=fn(tx.objectStore('p'));
+    tx.oncomplete=function(){ open.result.close(); if(mode==='readonly'){ posters=req.result; shownKey=''; drawThumbs(); syncSplit(); } else loadPosters(); };
+    tx.onerror=tx.onabort=function(){ open.result.close(); alert('Afiş kaydedilemedi.'); };
+  };
+  open.onerror=function(){ alert('Bu tarayıcı afiş saklamaya izin vermiyor.'); };
+}
+// Depoya (index.html'in yanına) konan afis1.jpg ... afis10.jpg dosyaları; 5 dakikada bir bakılır
+var repoPosters=[];
+function scanRepo(){
+  if(navigator.onLine===false) return;
+  var found=[], left=10, stamp=Math.floor(Date.now()/300000);
+  function done(){ if(--left===0){ repoPosters=found.filter(Boolean); syncSplit(); } }
+  function attempt(n, exts){
+    if(!exts.length) return done();
+    var im=new Image(), src='afis'+n+'.'+exts[0]+'?v='+stamp;
+    im.onload=function(){ found[n-1]={id:'r'+n+'-'+im.width+'x'+im.height, src:src}; done(); };
+    im.onerror=function(){ attempt(n, exts.slice(1)); };
+    im.src=src;
+  }
+  for(var n=1;n<=10;n++) attempt(n, ['jpg','jpeg','png','JPG']);
+}
+function loadPosters(){ store('readonly', function(o){ return o.getAll(); }); }
+function addPosters(files){
+  Array.prototype.forEach.call(files, function(f){
+    var url=URL.createObjectURL(f), im=new Image();
+    im.onload=function(){
+      var k=Math.min(1, 1920/Math.max(im.width,im.height)), c=document.createElement('canvas');
+      c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+      var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
+      var src=c.toDataURL('image/jpeg',.9); URL.revokeObjectURL(url);
+      store('readwrite', function(o){ return o.add({src:src}); });
+    };
+    im.onerror=function(){ URL.revokeObjectURL(url); alert(f.name+' açılamadı. JPG veya PNG seçin.'); };
+    im.src=url;
+  });
+  $('sp-file').value='';
+}
+function drawThumbs(){
+  var box=$('sp-thumbs'); box.innerHTML='';
+  posters.forEach(function(p){
+    var f=document.createElement('figure'), im=document.createElement('img'), b=document.createElement('button');
+    im.src=p.src; b.textContent='Sil';
+    b.onclick=function(){ store('readwrite', function(o){ return o.delete(p.id); }); };
+    f.appendChild(im); f.appendChild(b); box.appendChild(f);
+  });
+}
+
+var FIELDS=['name','theme','jumuah','quiet','duration','annTitle','announcement'];
 var ROWS=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'];
 function openPanel(){
   if($('panel').style.display==='flex') return;
@@ -732,7 +900,7 @@ function openPanel(){
     $('iq-'+n).value = fixed ? ('0'+v).slice(-5) : (/^\+?\d+$/.test(v) ? parseInt(v,10) : 15);
   });
   FIELDS.forEach(function(f){ $('set-'+f).value=config[f]; });
-  preview();
+  preview(); fillSplit();
   $('panel').style.display='flex'; document.querySelector('.overlay').style.display='block';
 }
 function step(n,d){ $('off-'+n).value=(+$('off-'+n).value||0)+d; preview(); }
@@ -771,12 +939,13 @@ function saveSettings(){
 
 window.addEventListener('keydown', function(e){
   if(e.key==='Escape') closePanel();
+  else if(e.key.toLowerCase()==='s' && $('panel').style.display!=='flex') setSplit(!split.on);
   else if(e.key.toLowerCase()==='a' && $('panel').style.display!=='flex'){ e.preventDefault(); openPanel(); }
 });
 document.body.className = config.theme;
 $('mosque').textContent = config.name;
 
-load(new Date()); tick(); setInterval(tick, 1000);
+load(new Date()); tick(); setInterval(tick, 1000); loadPosters(); scanRepo(); setInterval(scanRepo, 300000);
 </script>
 </body>
 </html>
