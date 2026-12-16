@@ -103,7 +103,11 @@ footer img{width:calc(var(--u)*5);height:calc(var(--u)*5);object-fit:contain}
 body.dark{--shade:rgba(5,9,16,.45);--shade2:rgba(5,9,16,.45);--card:rgba(5,8,14,.42)}
 .dark .card:not(.now){text-shadow:0 2px 8px rgba(0,0,0,.9)}
 .dark .name,.dark .side,.dark #corner,.dark #slide{text-shadow:0 2px 10px rgba(0,0,0,.85)}
-body.dark.sliding{--shade:rgba(5,9,16,.72);--shade2:rgba(5,9,16,.72)}
+body.dark.sliding #slide{text-shadow:0 0 3px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.95),0 0 24px rgba(0,0,0,.9)}
+#slide-img{display:none;width:100%;object-fit:contain}
+body.sliding #slide.poster{max-width:96%;width:96%}
+#slide.poster h2,#slide.poster p,#slide.poster small{display:none}
+#slide.poster #slide-img{display:block}
 .card{padding:calc(var(--u)*.6)}
 .card .en{font-size:calc(var(--u)*2.1)}
 .card .adhan{font-size:calc(var(--u)*4.6);line-height:1.1}
@@ -135,6 +139,9 @@ body.light .card.now .iq b{color:#fff}
 #panel button.bg-pick{padding:6px;border:3px solid transparent}
 #panel button.bg-pick.on{border-color:#f0b552}
 #panel .p-alert button.on{outline:3px solid #f0b552}
+#panel details{margin-top:12px;border:1px solid #2b3850;border-radius:10px;padding:0 16px}
+#panel details[open]{padding-bottom:16px}
+#panel summary{cursor:pointer;padding:14px 0;font-weight:600;color:#e3c16f}
 #panel button.p-save{background:#bd9d4f;color:#14100a;min-width:220px}
 .p-foot{display:flex;justify-content:flex-end;gap:12px;padding:14px 26px;border-top:1px solid #2b3850}
 .p-note{font-size:13px;color:#8391a8;margin-top:8px}
@@ -200,7 +207,7 @@ body.light .sp-row span:last-child{color:var(--accent)}
       <div id="next"><div><span id="next-label">Loading</span> <span id="next-time"></span></div><div id="track"><div id="fill"></div><i id="dot"></i></div></div>
     </div>
     <div class="side" id="friday"></div>
-    <div id="slide"><h2 id="slide-title"></h2><p id="slide-text"></p><small id="slide-src"></small></div>
+    <div id="slide"><img id="slide-img" alt=""><h2 id="slide-title"></h2><p id="slide-text"></p><small id="slide-src"></small></div>
   </main>
   <div class="cards" id="cards"></div>
   <div id="split">
@@ -226,24 +233,19 @@ body.light .sp-row span:last-child{color:var(--accent)}
       <button id="sp-full" onclick="setSplit(false)">Tam ekran</button>
       <button id="sp-half" onclick="setSplit(true)">İkili ekran</button>
       <button id="sp-auto" onclick="setAuto()">İkisi sırayla</button>
-      <select id="sp-side" onchange="saveSplit()"><option value="right">Afiş tarafı: sağda</option><option value="left">Afiş tarafı: solda</option></select>
-      <select id="sp-sec" onchange="saveSplit()"><option value="10">10 saniyede bir değişsin</option><option value="15">15 saniyede bir değişsin</option><option value="30">30 saniyede bir değişsin</option><option value="60">1 dakikada bir değişsin</option></select>
     </div>
-    <div class="p-alert">
+    <div class="p-alert" id="sp-times-row">
       <select id="sp-fullmin" onchange="saveSplit()"></select>
       <select id="sp-halfmin" onchange="saveSplit()"></select>
     </div>
-    <p class="p-note">Süreler “İkisi sırayla” seçiliyken geçerlidir. Cemaat beklenirken ekran tam ekranda kalır.</p>
+    <h3>Ekranda Ne Gösterilsin</h3>
     <div class="p-checks">
-      <label><input type="checkbox" id="sp-c-poster" onchange="saveSplit()">Afişler</label>
+      <label><input type="checkbox" id="sp-c-poster" onchange="saveSplit()">Afiş</label>
       <label><input type="checkbox" id="sp-c-ayet" onchange="saveSplit()">Ayet</label>
       <label><input type="checkbox" id="sp-c-hadis" onchange="saveSplit()">Hadis</label>
       <label><input type="checkbox" id="sp-c-dua" onchange="saveSplit()">Dua</label>
     </div>
-    <label>Duyuru afişi ekle (resim dosyası: JPG veya PNG)</label><input type="file" id="sp-file" accept="image/*" multiple onchange="addPosters(this.files)">
-    <div class="p-thumbs" id="sp-thumbs"></div>
-    <p class="p-note">Telefondan: afis1.jpg, afis2.jpg … adlı dosyaları GitHub’a yüklerseniz kendiliğinden görünür. Bu bölümde Kaydet gerekmez. Kısayol: S tuşu tam ekran ile ikili ekran arasında geçiş yapar.</p>
-    <h3>Anlık Uyarı (ekranın en altında)</h3>
+    <h3>Anlık Uyarı</h3>
     <label>Uyarı metni (İngilizce)</label><input id="al-text" maxlength="90" placeholder="Please silence your phones">
     <div class="p-quick">
       <button onclick="quick(this)">Please silence your phones</button>
@@ -256,26 +258,38 @@ body.light .sp-row span:last-child{color:var(--accent)}
       <button onclick="hideAlert()">Uyarıyı kaldır</button>
     </div>
     <p class="p-note" id="al-state"></p>
-    <h3>Namaz Vakitleri</h3>
+    <details><summary>Namaz ve cemaat vakitleri</summary>
     <div class="p-row p-th"><span>Vakit</span><span>Begins</span><span>Vakit ayarı (dk)</span><span>Jama‘at nasıl?</span><span>Dakika / saat</span><span>Jama‘at</span></div>
     <div id="p-rows"></div>
     <p class="p-note">Sağdaki saatler bugüne göredir ve değiştirdikçe güncellenir. Ekrana yansıması için Kaydet’e basın.</p>
-    <h3>Cuma ve Ekran</h3>
-    <div class="p-grid">
+    <div class="p-grid" style="margin-top:14px">
       <div><label>Cuma saati (boş bırakılırsa gösterilmez)</label><input type="time" id="set-jumuah"></div>
-      <div><label>Cami adı</label><input id="set-name"></div>
-      <div><label>Tema</label><select id="set-theme"><option value="dark">Fotoğraflı / altın</option><option value="purple">Mor</option><option value="green">Yeşil / altın</option><option value="light">Açık (beyaz / mavi)</option></select></div>
-      <div><label>Arka plan fotoğrafı ne sıklıkla değişsin</label><select id="set-bgMin"><option value="1">1 dakikada bir</option><option value="5">5 dakikada bir</option><option value="15">15 dakikada bir</option><option value="60">Saatte bir</option><option value="1440">Günde bir</option><option value="0">Fotoğraflar kapalı (eski arka plan)</option></select></div>
       <div><label>Jama‘at sonrası siyah ekran (dakika, 0 = kapalı)</label><input type="number" min="0" max="60" id="set-quiet"></div>
     </div>
-    <label style="margin-top:14px">Sabit arka plan seçin (resme dokunun, sonra Kaydet)</label><input type="hidden" id="set-bgPick">
+    </details>
+    <details><summary>Arka plan resmi</summary>
+    <div><label>Arka plan fotoğrafı ne sıklıkla değişsin</label><select id="set-bgMin"><option value="1">1 dakikada bir</option><option value="5">5 dakikada bir</option><option value="15">15 dakikada bir</option><option value="60">Saatte bir</option><option value="1440">Günde bir</option><option value="0">Fotoğraflar kapalı (eski arka plan)</option></select></div>
+    <label style="margin-top:14px">Sabit resim için dokunun, sonra Kaydet</label><input type="hidden" id="set-bgPick">
     <div class="p-thumbs" id="bg-thumbs"></div>
-    <h3>Ayet, Hadis, Dua ve Duyuru</h3>
+    </details>
+    <details><summary>Afiş ekle</summary>
+    <label>Resim dosyası (JPG veya PNG)</label><input type="file" id="sp-file" accept="image/*" multiple onchange="addPosters(this.files)">
+    <div class="p-thumbs" id="sp-thumbs"></div>
+    <p class="p-note">GitHub’a afis1.jpg, afis2.jpg … diye yüklenen afişler kendiliğinden görünür.</p>
+    </details>
+    <details><summary>Duyuru yazısı</summary>
+    <div><label>Duyuru başlığı</label><input id="set-annTitle"></div>
+    <label style="margin-top:14px">Dakikalık duyuru metni (ayet ve hadis gibi sırayla gösterilir, boş = yok)</label><textarea id="set-announcement" rows="2"></textarea>
+    </details>
+    <details><summary>Diğer ayarlar</summary>
     <div class="p-grid">
       <div><label>Ekranda kalma süresi (saniye, dakikada bir)</label><input type="number" min="0" max="50" id="set-duration"></div>
-      <div><label>Duyuru başlığı</label><input id="set-annTitle"></div>
+      <div><label>İkili ekranda değişme süresi</label><select id="sp-sec" onchange="saveSplit()"><option value="10">10 saniye</option><option value="15">15 saniye</option><option value="30">30 saniye</option><option value="60">1 dakika</option></select></div>
+      <div><label>İkili ekranda afiş tarafı</label><select id="sp-side" onchange="saveSplit()"><option value="right">Sağda</option><option value="left">Solda</option></select></div>
+      <div><label>Tema</label><select id="set-theme"><option value="dark">Fotoğraflı / altın</option><option value="purple">Mor</option><option value="green">Yeşil / altın</option><option value="light">Açık (beyaz / mavi)</option></select></div>
+      <div><label>Cami adı</label><input id="set-name"></div>
     </div>
-    <label style="margin-top:14px">Dakikalık duyuru metni (ayet ve hadis gibi sırayla gösterilir, boş = yok)</label><textarea id="set-announcement" rows="2"></textarea>
+    </details>
   </div>
   <div class="p-foot"><button onclick="closePanel()">Vazgeç</button><button class="p-save" onclick="saveSettings()">Kaydet</button></div>
 </div>
@@ -664,17 +678,27 @@ function baseTick(){
 
   // Her dakikanın son N saniyesi sırayla: ayet, hadis, dua, duyuru (dakikada bir tanesi)
   var v=daily(VERSES,'',now), h=daily(HADITHS,'',now), d=daily(DUAS,'',now);
-  var slides=[['GÜNÜN AYETİ',v],['GÜNÜN HADİSİ',h],['GÜNÜN DUASI',d]];
+  var slides=[];
+  if(split.ayet) slides.push(['GÜNÜN AYETİ',v]);
+  if(split.hadis) slides.push(['GÜNÜN HADİSİ',h]);
+  if(split.dua) slides.push(['GÜNÜN DUASI',d]);
   if(config.announcement) slides.push([config.annTitle,[config.announcement,'']]);
+  if(split.poster) repoPosters.concat(posters).forEach(function(p){ slides.push(['',null,p.src]); });
   var dur=Math.min(+config.duration||0,50);
-  var show = !splitNow(label) && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
+  var show = slides.length>0 && !splitNow(label) && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
   document.body.classList.toggle('sliding', show);
   document.body.classList.toggle('alerting', $('footer').parentNode.classList.contains('alert'));
   if(show){
     $('mini').textContent = hm(now)+'  ·  '+$('next-label').textContent+' '+$('next-time').textContent;
-    var sl=slides[now.getMinutes()%slides.length];
-    $('slide-title').textContent=sl[0]; $('slide-text').textContent=sl[1][0]; $('slide-src').textContent=sl[1][1];
-    fit($('slide-text'), function(){ return $('slide').offsetHeight <= slideRoom(); });
+    var sl=slides[now.getMinutes()%slides.length], img=$('slide-img');
+    $('slide').className = sl[2] ? 'poster' : '';
+    if(sl[2]){
+      if(img.getAttribute('src')!==sl[2]) img.src=sl[2];
+      img.style.height=slideRoom()+'px';
+    } else {
+      $('slide-title').textContent=sl[0]; $('slide-text').textContent=sl[1][0]; $('slide-src').textContent=sl[1][1];
+      fit($('slide-text'), function(){ return $('slide').offsetHeight <= slideRoom(); });
+    }
   }
 }
 
@@ -765,8 +789,8 @@ function fit(el, ok){
   el.style.fontSize='';
   for(var px=parseFloat(getComputedStyle(el).fontSize); !ok() && px>16; ) el.style.fontSize=(px-=2)+'px';
 }
-function setSplit(on){ split.on=on; split.auto=false; saveSplit(); closePanel(); }
-function setAuto(){ split.auto=true; saveSplit(); closePanel(); }
+function setSplit(on){ split.on=on; split.auto=false; saveSplit(); markMode(); }
+function setAuto(){ split.auto=true; saveSplit(); markMode(); }
 function saveSplit(){
   if($('panel').style.display==='flex'){
     split.side=$('sp-side').value; split.sec=+$('sp-sec').value;
@@ -778,6 +802,7 @@ function saveSplit(){
 }
 function markMode(){
   var m=split.auto?'auto':split.on?'half':'full';
+  $('sp-times-row').style.display = split.auto ? 'flex' : 'none';
   ['full','half','auto'].forEach(function(k){ $('sp-'+k).className = k===m?'on':''; });
 }
 function fillSplit(){
