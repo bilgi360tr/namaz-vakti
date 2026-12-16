@@ -143,6 +143,7 @@ body.light .card.now .iq b{color:#fff}
 #panel details[open]{padding-bottom:16px}
 #panel summary{cursor:pointer;padding:14px 0;font-weight:600;color:#e3c16f}
 #panel input[type=range]{padding:0;background:none;border:0;accent-color:#e3c16f;height:32px}
+#bg-thumbs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-top:6px}
 body.peek .overlay{background:transparent}
 body.peek #panel{opacity:.3}
 #panel button.p-save{background:#bd9d4f;color:#14100a;min-width:220px}
@@ -276,6 +277,7 @@ body.light .sp-row span:last-child{color:var(--accent)}
       <div><label>Vakit kutularının koyuluğu: <b id="v-card"></b></label><input type="range" min="0" max="100" step="5" id="set-card" oninput="slide(this)"></div>
     </div>
     <div><label>Arka plan fotoğrafı ne sıklıkla değişsin</label><select id="set-bgMin"><option value="1">1 dakikada bir</option><option value="5">5 dakikada bir</option><option value="15">15 dakikada bir</option><option value="60">Saatte bir</option><option value="1440">Günde bir</option><option value="0">Fotoğraflar kapalı (eski arka plan)</option></select></div>
+    <label style="margin-top:14px">Kendi resminizi ekleyin (JPG veya PNG; ekrana göre kendiliğinden kırpılır)</label><input type="file" id="bg-file" accept="image/*" multiple onchange="addBg(this.files)">
     <label style="margin-top:14px">Sabit resim için dokunun, sonra Kaydet</label><input type="hidden" id="set-bgPick">
     <div class="p-thumbs" id="bg-thumbs"></div>
     </details>
@@ -828,7 +830,8 @@ function store(mode, fn){
   open.onupgradeneeded=function(){ open.result.createObjectStore('p',{keyPath:'id',autoIncrement:true}); };
   open.onsuccess=function(){
     var tx=open.result.transaction('p',mode), req=fn(tx.objectStore('p'));
-    tx.oncomplete=function(){ open.result.close(); if(mode==='readonly'){ posters=req.result; shownKey=''; drawThumbs(); syncSplit(); } else loadPosters(); };
+    tx.oncomplete=function(){ open.result.close(); if(mode==='readonly'){ posters=req.result.filter(function(p){ return !p.bg; }); bgUser=req.result.filter(function(p){ return p.bg; });
+      shownKey=''; drawThumbs(); if($('panel').style.display==='flex') drawBgThumbs(); showBg(); syncSplit(); } else loadPosters(); };
     tx.onerror=tx.onabort=function(){ open.result.close(); alert('Afiş kaydedilemedi.'); };
   };
   open.onerror=function(){ alert('Bu tarayıcı afiş saklamaya izin vermiyor.'); };
@@ -849,9 +852,31 @@ function scanRepo(){
   for(var n=1;n<=10;n++) attempt(n, ['jpg','jpeg','png','JPG']);
 }
 // Arka plan fotoğrafları: index.html'in yanındaki bg1.jpg, bg2.jpg ... bg30.jpg
-var bgList=[], bgShown='', bgLayer=0;
+var bgList=[], bgUser=[], bgShown='', bgLayer=0;
+function picked(){ return !!config.bgPick && config.bgPick!=='0'; }
+// Depodaki resimler + bu cihaza eklenenler
+function bgAll(){
+  return bgList.map(function(src){ var n=src.replace(/\D/g,''); return {id:n, src:src, label:'Resim '+n}; })
+    .concat(bgUser.map(function(u,i){ return {id:'u'+u.id, src:u.src, label:'Benim '+(i+1), own:u.id}; }));
+}
+function addBg(files){
+  Array.prototype.forEach.call(files, function(f){
+    var url=URL.createObjectURL(f), im=new Image();
+    im.onload=function(){
+      // Ekran oranına (16:9) ortadan kırpılır, düzen bozulmaz
+      var c=document.createElement('canvas'); c.width=1920; c.height=1080;
+      var k=Math.max(1920/im.width, 1080/im.height), w=im.width*k, h=im.height*k;
+      c.getContext('2d').drawImage(im,(1920-w)/2,(1080-h)/2,w,h);
+      var src=c.toDataURL('image/jpeg',.82); URL.revokeObjectURL(url);
+      store('readwrite', function(o){ return o.add({src:src, bg:1}); });
+    };
+    im.onerror=function(){ URL.revokeObjectURL(url); alert(f.name+' açılamadı. JPG veya PNG seçin.'); };
+    im.src=url;
+  });
+  $('bg-file').value='';
+}
 function scanBg(){
-  if((!+config.bgMin && !+config.bgPick) || navigator.onLine===false) return;
+  if((!+config.bgMin && !picked()) || navigator.onLine===false) return;
   var found=[], left=30;
   function done(){ if(--left===0){ var l=found.filter(Boolean); if(l.length){ bgList=l; showBg(); } } }
   function attempt(n){
@@ -863,15 +888,18 @@ function scanBg(){
   for(var n=1;n<=30;n++) attempt(n);
 }
 function showBg(){
-  if(!bgList.length || (!+config.bgMin && !+config.bgPick)) return;
-  var pick='bg'+config.bgPick+'.jpg';
+  if(!+config.bgMin && !picked()) return;
+  var all=bgAll();
+  if(!all.length){ bgShown=''; $('bg').className=''; $('bg').children[0].style.opacity=$('bg').children[1].style.opacity=0; return; }
   // Seçilen resim silinmişse sırayla dönmeye devam eder
-  var src=bgList.indexOf(pick)>=0 ? pick : !+config.bgMin ? bgList[0] : bgList[Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/(config.bgMin*60000))%bgList.length];
+  var sel=all.filter(function(x){ return x.id===config.bgPick; })[0];
+  var i=+config.bgMin ? Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/(config.bgMin*60000))%all.length : 0;
+  var src=(sel||all[i]).src;
   if(src===bgShown) return;
   var im=new Image();
   im.onload=function(){
     var l=$('bg').children; bgLayer=1-bgLayer;
-    l[bgLayer].style.backgroundImage='url('+src+')'; l[bgLayer].style.opacity=1; l[1-bgLayer].style.opacity=0;
+    l[bgLayer].style.backgroundImage='url("'+src+'")'; l[bgLayer].style.opacity=1; l[1-bgLayer].style.opacity=0;
     $('bg').className='has';
   };
   bgShown=src; im.src=src;
@@ -879,19 +907,25 @@ function showBg(){
 // Ayar ekranında küçük resimlerden sabit arka plan seçimi
 function drawBgThumbs(){
   var box=$('bg-thumbs'), sel=$('set-bgPick'); box.innerHTML='';
-  function add(value, src, label){
-    var b=document.createElement('button'); b.type='button'; b.className='bg-pick'+(sel.value===value?' on':'');
-    if(src){ var im=document.createElement('img'); im.src=src; im.alt=''; b.appendChild(im); }
-    b.appendChild(document.createTextNode(label));
+  function add(x){
+    var f=document.createElement('figure'), b=document.createElement('button'); b.type='button'; b.className='bg-pick'+(sel.value===x.id?' on':'');
+    if(x.src){ var im=document.createElement('img'); im.src=x.src; im.alt=''; b.appendChild(im); }
+    b.appendChild(document.createTextNode(x.label));
     b.onclick=function(){
-      sel.value=value;
-      Array.prototype.forEach.call(box.children, function(c){ c.className='bg-pick'; });
+      sel.value=x.id;
+      Array.prototype.forEach.call(box.querySelectorAll('.bg-pick'), function(c){ c.className='bg-pick'; });
       b.className='bg-pick on';
     };
-    box.appendChild(b);
+    f.appendChild(b);
+    if(x.own){
+      var d=document.createElement('button'); d.type='button'; d.textContent='Sil';
+      d.onclick=function(){ if(sel.value===x.id) sel.value='0'; store('readwrite', function(o){ return o.delete(x.own); }); };
+      f.appendChild(d);
+    }
+    box.appendChild(f);
   }
-  add('0', '', 'Sırayla dönsün');
-  bgList.forEach(function(src){ var n=src.replace(/\D/g,''); add(n, src, 'Resim '+n); });
+  add({id:'0', label:'Sırayla dönsün'});
+  bgAll().forEach(add);
 }
 function loadPosters(){ store('readonly', function(o){ return o.getAll(); }); }
 function addPosters(files){
