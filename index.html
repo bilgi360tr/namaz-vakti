@@ -120,6 +120,8 @@ body.light .card.now .iq b{color:#fff}
 .p-step input{text-align:center;min-width:0}
 #panel .p-step button{flex:0 0 44px;font-size:22px;padding:0;background:#26344f}
 #panel button{padding:12px 22px;border:0;border-radius:9px;background:#26344f;color:#fff;font:600 16px 'Segoe UI',Roboto,sans-serif;cursor:pointer}
+#panel button.bg-pick{padding:6px;border:3px solid transparent}
+#panel button.bg-pick.on{border-color:#f0b552}
 #panel button.p-save{background:#bd9d4f;color:#14100a;min-width:220px}
 .p-foot{display:flex;justify-content:flex-end;gap:12px;padding:14px 26px;border-top:1px solid #2b3850}
 .p-note{font-size:13px;color:#8391a8;margin-top:8px}
@@ -247,6 +249,8 @@ body.light .sp-row span:last-child{color:var(--accent)}
       <div><label>Arka plan fotoğrafı ne sıklıkla değişsin</label><select id="set-bgMin"><option value="1">1 dakikada bir</option><option value="5">5 dakikada bir</option><option value="15">15 dakikada bir</option><option value="60">Saatte bir</option><option value="1440">Günde bir</option><option value="0">Fotoğraflar kapalı (eski arka plan)</option></select></div>
       <div><label>Jama‘at sonrası siyah ekran (dakika, 0 = kapalı)</label><input type="number" min="0" max="60" id="set-quiet"></div>
     </div>
+    <label style="margin-top:14px">Sabit arka plan seçin (resme dokunun, sonra Kaydet)</label><input type="hidden" id="set-bgPick">
+    <div class="p-thumbs" id="bg-thumbs"></div>
     <h3>Ayet, Hadis, Dua ve Duyuru</h3>
     <div class="p-grid">
       <div><label>Ekranda kalma süresi (saniye, dakikada bir)</label><input type="number" min="0" max="50" id="set-duration"></div>
@@ -265,7 +269,7 @@ var DEFAULTS = {
   verse:"", hadith:"", dua:"",
   announcement:"",
   annTitle:"DUYURU", duration:15,
-  name:"Ömer Halisdemir Camii", theme:"dark", jumuah:"13:00", quiet:10, bgMin:"5"
+  name:"Ömer Halisdemir Camii", theme:"dark", jumuah:"13:00", quiet:10, bgMin:"5", bgPick:"0"
 };
 // Eski ekranda kaydedilen ayarlar aynen okunur
 var config = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('mosqueConfigV3') || '{}'));
@@ -771,7 +775,7 @@ function scanRepo(){
 // Arka plan fotoğrafları: index.html'in yanındaki bg1.jpg, bg2.jpg ... bg30.jpg
 var bgList=[], bgShown='', bgLayer=0;
 function scanBg(){
-  if(!+config.bgMin || navigator.onLine===false) return;
+  if((!+config.bgMin && !+config.bgPick) || navigator.onLine===false) return;
   var found=[], left=30;
   function done(){ if(--left===0){ var l=found.filter(Boolean); if(l.length){ bgList=l; showBg(); } } }
   function attempt(n){
@@ -783,8 +787,10 @@ function scanBg(){
   for(var n=1;n<=30;n++) attempt(n);
 }
 function showBg(){
-  if(!bgList.length || !+config.bgMin) return;
-  var src=bgList[Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/(config.bgMin*60000))%bgList.length];
+  if(!bgList.length || (!+config.bgMin && !+config.bgPick)) return;
+  var pick='bg'+config.bgPick+'.jpg';
+  // Seçilen resim silinmişse sırayla dönmeye devam eder
+  var src=bgList.indexOf(pick)>=0 ? pick : !+config.bgMin ? bgList[0] : bgList[Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/(config.bgMin*60000))%bgList.length];
   if(src===bgShown) return;
   var im=new Image();
   im.onload=function(){
@@ -793,6 +799,23 @@ function showBg(){
     $('bg').className='has';
   };
   bgShown=src; im.src=src;
+}
+// Ayar ekranında küçük resimlerden sabit arka plan seçimi
+function drawBgThumbs(){
+  var box=$('bg-thumbs'), sel=$('set-bgPick'); box.innerHTML='';
+  function add(value, src, label){
+    var b=document.createElement('button'); b.type='button'; b.className='bg-pick'+(sel.value===value?' on':'');
+    if(src){ var im=document.createElement('img'); im.src=src; im.alt=''; b.appendChild(im); }
+    b.appendChild(document.createTextNode(label));
+    b.onclick=function(){
+      sel.value=value;
+      Array.prototype.forEach.call(box.children, function(c){ c.className='bg-pick'; });
+      b.className='bg-pick on';
+    };
+    box.appendChild(b);
+  }
+  add('0', '', 'Sırayla dönsün');
+  bgList.forEach(function(src){ var n=src.replace(/\D/g,''); add(n, src, 'Resim '+n); });
 }
 function loadPosters(){ store('readonly', function(o){ return o.getAll(); }); }
 function addPosters(files){
@@ -820,7 +843,7 @@ function drawThumbs(){
   });
 }
 
-var FIELDS=['name','theme','jumuah','quiet','duration','annTitle','announcement','bgMin'];
+var FIELDS=['name','theme','jumuah','quiet','duration','annTitle','announcement','bgMin','bgPick'];
 var ROWS=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'];
 function openPanel(){
   if($('panel').style.display==='flex') return;
@@ -838,7 +861,7 @@ function openPanel(){
     $('iq-'+n).value = fixed ? ('0'+v).slice(-5) : (/^\+?\d+$/.test(v) ? parseInt(v,10) : 15);
   });
   FIELDS.forEach(function(f){ $('set-'+f).value=config[f]; });
-  preview(); fillSplit();
+  preview(); fillSplit(); drawBgThumbs();
   $('panel').style.display='flex'; document.querySelector('.overlay').style.display='block';
 }
 function step(n,d){ $('off-'+n).value=(+$('off-'+n).value||0)+d; preview(); }
