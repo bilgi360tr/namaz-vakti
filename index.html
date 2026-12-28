@@ -193,6 +193,50 @@ body.light .sp-row span:last-child{color:var(--accent)}
 .p-thumbs figure{width:150px;text-align:center}
 .p-thumbs img{width:150px;height:100px;object-fit:contain;background:#000;border-radius:8px;display:block;margin-bottom:6px}
 #panel .p-thumbs button{font-size:13px;padding:6px 12px}
+
+/* Telefon (dikey ekran): kaydırmalı tek sütun; ayet-hadis-dua sayfanın altında */
+#daily{display:none}
+@media (max-width:700px) and (orientation:portrait){
+  :root{--u:2.6vw}
+  html,body{height:auto;overflow:auto}
+  #screen{height:auto;min-height:100dvh;cursor:auto;padding-bottom:20px}
+  #panel{top:1.5vh;bottom:1.5vh;width:98vw}
+  header{display:flex;flex-direction:column;gap:4px;padding:14px 14px 4px}
+  header>div:first-child{display:none}
+  header>div:nth-child(2){order:1}
+  #corner{order:2;display:flex;justify-content:center;gap:14px;align-items:baseline}
+  #hijri{text-align:center;font-size:14px}
+  #temp{font-size:16px}
+  .name{font-size:21px}
+  main{flex:none;padding:8px 14px 0}
+  #center{width:100%}
+  #clockbox{padding:12px 0}
+  #clock{font-size:76px}
+  #date{font-size:16px}
+  #next{font-size:18px;padding:8px 14px 12px;border-radius:0 0 14px 14px}
+  #track{height:5px;margin-top:8px}
+  #dot{width:14px;height:14px;margin:-4.5px}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+  #center{grid-column:1/-1;grid-row:1}
+  #sunrise,#friday{grid-row:2;align-self:start;display:flex;flex-direction:column;align-items:center;gap:0}
+  #sunrise:empty,#friday:empty{display:none}
+  .side span{font-size:15px;line-height:1.2}
+  .side b{font-size:32px;line-height:1.1}
+  .cards{grid-template-columns:1fr;gap:8px;padding:12px 14px 0}
+  .card{display:flex;align-items:center;gap:10px;padding:10px 14px;text-align:left;border-radius:14px}
+  .card .en{flex:1;font-size:20px}
+  .card .ar,.card .beg{display:none}
+  .card .adhan{font-size:30px;width:92px;text-align:right}
+  .card .iq{margin:0;display:flex;align-items:baseline;gap:6px;font-size:11px;width:128px;justify-content:flex-end;text-transform:uppercase}
+  .card .iq b{display:inline;font-size:26px;color:inherit;text-transform:none}
+  #daily{display:block;padding:14px 14px 0}
+  #daily>div{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+  #daily h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  #daily p{font-size:17px;line-height:1.45}
+  #daily small{display:block;margin-top:8px;color:var(--muted);font-size:13px}
+  footer{white-space:normal;font-size:14px;margin-top:10px}
+  footer.alert{position:fixed;left:0;right:0;bottom:0;margin:0;font-size:18px;font-weight:700;z-index:5}
+}
 </style>
 </head>
 <body>
@@ -214,6 +258,7 @@ body.light .sp-row span:last-child{color:var(--accent)}
     <div id="slide"><img id="slide-img" alt=""><h2 id="slide-title"></h2><p id="slide-text"></p><small id="slide-src"></small></div>
   </main>
   <div class="cards" id="cards"></div>
+  <div id="daily"><div><h4>Günün Ayeti</h4><p id="d-v"></p><small id="d-vs"></small></div><div><h4>Günün Hadisi</h4><p id="d-h"></p><small id="d-hs"></small></div><div><h4>Günün Duası</h4><p id="d-d"></p><small id="d-ds"></small></div></div>
   <div id="split">
     <div id="sp-times">
       <div id="sp-name" lang="tr"></div><div id="sp-clock"></div><div id="sp-date"></div><div id="sp-next"></div><div id="sp-track"><div id="sp-fill"></div><i id="sp-dot"></i></div>
@@ -686,6 +731,7 @@ function baseTick(){
 
   // Her dakikanın son N saniyesi sırayla: ayet, hadis, dua, duyuru (dakikada bir tanesi)
   var v=daily(VERSES,'',now), h=daily(HADITHS,'',now), d=daily(DUAS,'',now);
+  [['v',v],['h',h],['d',d]].forEach(function(x){ text('d-'+x[0], x[1][0]); text('d-'+x[0]+'s', x[1][1]); });
   var slides=[];
   if(split.ayet) slides.push(['GÜNÜN AYETİ',v]);
   if(split.hadis) slides.push(['GÜNÜN HADİSİ',h]);
@@ -693,7 +739,7 @@ function baseTick(){
   if(config.announcement) slides.push([config.annTitle,[config.announcement,'']]);
   if(split.poster) repoPosters.concat(posters).forEach(function(p){ slides.push(['',null,p.src]); });
   var dur=Math.min(+config.duration||0,50);
-  var show = slides.length>0 && !splitNow(label) && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
+  var show = !MOBILE.matches && slides.length>0 && !splitNow(label) && dur>0 && now.getSeconds()>=60-dur && label.indexOf('jama‘at')<0;
   document.body.classList.toggle('sliding', show);
   document.body.classList.toggle('alerting', $('footer').parentNode.classList.contains('alert'));
   if(show){
@@ -746,7 +792,9 @@ var posters = [], shownKey = '';
 function tick(){ baseTick(); syncSplit(); }
 function text(id,v){ if($(id).textContent!==v) $(id).textContent=v; }
 // “İkisi sırayla”: fullMin dakika tam ekran, halfMin dakika ikili ekran; cemaat beklenirken tam ekran
+var MOBILE=window.matchMedia('(max-width:700px) and (orientation:portrait)');
 function splitNow(label){
+  if(MOBILE.matches) return false;
   if(!split.auto) return split.on;
   if(label.indexOf('jama‘at')>=0) return false;
   var full=split.fullMin*60, half=split.halfMin*60;
