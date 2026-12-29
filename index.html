@@ -649,9 +649,13 @@ function hm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
 function span(ms){ var s=Math.ceil(ms/1000); var h=Math.floor(s/3600); return (h?h+':':'')+pad(Math.floor(s%3600/60))+':'+pad(s%60); }
 
 var CUM=[0,31,59,90,120,151,181,212,243,273,304,334];
+var HMONTHS=['Muharram','Safar','Rabi‘ al-Awwal','Rabi‘ al-Thani','Jumada al-Ula','Jumada al-Akhira','Rajab','Sha‘ban','Ramadan','Shawwal','Dhu al-Qi‘dah','Dhu al-Hijjah'];
+// Ay adı tarayıcıdan değil kendi listemizden gelir (bazı televizyon tarayıcıları miladi ay adı veriyor)
 function hijriOf(d){
-  try{ var p={}; new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
-    return p.day+' '+p.month+' '+String(p.year).replace(/\D/g,''); }catch(e){ return ''; }
+  try{ var p={}; new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
+    var m=parseInt(p.month,10), y=parseInt(String(p.year).replace(/\D/g,''),10), dd=parseInt(p.day,10);
+    if(!(m>=1&&m<=12)||!(y>1300&&y<1700)||!(dd>=1&&dd<=30)) return '';
+    return dd+' '+HMONTHS[m-1]+' '+y; }catch(e){ return ''; }
 }
 function shift(hhmm,m){ var t=+hhmm.slice(0,2)*60+ +hhmm.slice(2)+(m||0); t=(t+1440)%1440; return pad(Math.floor(t/60))+':'+pad(t%60); }
 function dayData(d){
